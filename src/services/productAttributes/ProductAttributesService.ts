@@ -1,3 +1,4 @@
+import { VIVID_API_CONFIG } from "../../config/vividApiConfig";
 import type {
   ProductAttributesConfig,
   ProductDataAttributes,
@@ -48,8 +49,14 @@ export class ProductAttributesService {
 
   private async fetchProductData(productId: number): Promise<ProductData | null> {
     try {
+      const { ORGANIZATION_ID } = VIVID_API_CONFIG;
+      if (!ORGANIZATION_ID || !/^[1-9]\d*$/.test(ORGANIZATION_ID)) {
+        throw new Error("ORGANIZATION_ID must be a positive integer");
+      }
       console.log("this.apiBaseUrl --- ==== ", this.apiBaseUrl);
-      const res = await fetch(`${this.apiBaseUrl}/products/${productId}`);
+      const res = await fetch(
+        `${this.apiBaseUrl}/products/by-ref/${productId}?organizationId=${ORGANIZATION_ID}`
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
     } catch (error) {

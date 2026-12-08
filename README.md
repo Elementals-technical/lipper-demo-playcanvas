@@ -22,7 +22,16 @@
 npm install
 ```
 
-Локальний frontend:
+Для локального frontend створи `.env` у корені проєкту:
+
+```dotenv
+ORGANIZATION_ID=9
+VITE_API_BASE_URL="https://renderadmin.vivid3d.tech"
+```
+
+Обидва значення підставляються під час запуску dev-сервера або збірки frontend.
+Для production-збірки їх можна передати через середовище CI. Після зміни `.env`
+перезапусти dev-сервер або збери frontend заново.
 
 ```bash
 npm start
@@ -193,8 +202,10 @@ Vivid product API використовується для списку дост�
 Endpoint:
 
 ```text
-https://renderadmin.vivid3d.tech/products/:productId
+https://renderadmin.vivid3d.tech/products/by-ref/:productId?organizationId=9
 ```
+
+Параметр `organizationId` береться з `ORGANIZATION_ID` у конфігурації frontend.
 
 Клієнт:
 
@@ -225,12 +236,14 @@ Brake Assembly
 Спочатку клієнт завантажує PRODUCTS:
 
 ```text
-https://renderadmin.vivid3d.tech/datatables/576
+https://renderadmin.vivid3d.tech/datatables/by-ref/576?organizationId=9
 ```
 
 Рядок вибирається за `variantId`, що відповідає ID продукту з маршруту.
 `label` використовується в заголовку, а `tableContentId` визначає наступний запит:
-`https://renderadmin.vivid3d.tech/datatables/{tableContentId}`.
+`https://renderadmin.vivid3d.tech/datatables/by-ref/{tableContentId}?organizationId=9`.
+Обидва запити беруть базову адресу з `VITE_API_BASE_URL` і параметр
+`organizationId` із `ORGANIZATION_ID`.
 Завантаження PRODUCTS спільне для назви й контенту; таблиці контенту кешуються
 окремо за ID. Помилкові запити можна повторити після повторного монтування.
 Після редагування таблиць в адмінці потрібно перезавантажити сторінку.
@@ -329,7 +342,7 @@ option або option з таким `proxyName`.
 
 Якщо рядок не видно:
 
-1. Перевірити `https://renderadmin.vivid3d.tech/products/:productId`.
+1. Перевірити `https://renderadmin.vivid3d.tech/products/by-ref/:productId?organizationId=9`.
 2. Переконатися, що `availableGeometryOptions` або `availableOptions` має
    enabled group з потрібним `proxyName`.
 3. Переконатися, що `useAttribute()` має цей attribute у локальному кеші.
@@ -557,7 +570,7 @@ npm run build
 
 ### Parts List не показує sub assemblies
 
-- Перевірити VV endpoint `/products/:productId`.
+- Перевірити Vivid API `/products/by-ref/:productId?organizationId=9`.
 - Перевірити `proxyName` і `enabled`.
 - Перевірити `ProductAttributesService.getAttributes()`.
 - Перевірити `useAttribute()` cache.

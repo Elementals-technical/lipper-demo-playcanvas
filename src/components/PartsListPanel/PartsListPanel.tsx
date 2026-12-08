@@ -3,7 +3,6 @@ import { getMockAttributes, useAttribute } from "../../configurator";
 import { useConfiguratorAPI } from "../../hooks/useConfiguratorAPI";
 import s from "./PartsListPanel.module.scss";
 import clsx from "clsx";
-import { ControlToggle } from "../Controls/ControlToggle/ControlToggle";
 
 const SUB_ASSEMBLIES = [
   "Hub Assembly",
@@ -233,7 +232,9 @@ export const PartsListPanel = () => {
           ))}
         </div>
 
-        <ControlToggle controlLabel="Big label" toggleLabel="Small label" value onChange={() => {}} />
+        {/* Test-only ControlToggle preview, hidden pending VividBuild attribute metadata integration.
+          <ControlToggle controlLabel="Big label" toggleLabel="Small label" value onChange={() => {}} />
+        */}
       </div>
     </div>
   );
