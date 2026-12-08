@@ -231,6 +231,10 @@ export const PartsListPanel = () => {
             <PartRow key={name} name={name} />
           ))}
         </div>
+
+        {/* Test-only ControlToggle preview, hidden pending VividBuild attribute metadata integration.
+          <ControlToggle controlLabel="Big label" toggleLabel="Small label" value onChange={() => {}} />
+        */}
       </div>
     </div>
   );

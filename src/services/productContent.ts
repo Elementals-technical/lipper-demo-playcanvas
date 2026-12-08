@@ -1,3 +1,5 @@
+import { VIVID_API_CONFIG } from "../config/vividApiConfig";
+
 /** Product metadata from PRODUCTS (datatable 576). */
 export interface ProductDefinition {
   variantId: string;
@@ -30,7 +32,6 @@ interface DatatableResponse {
   rows?: DatatableRow[];
 }
 
-const DATATABLE_BASE_URL = "https://renderadmin.vivid3d.tech/datatables";
 const PRODUCTS_TABLE_ID = "576";
 const SPEC_FIELDS: Record<string, string> = {
   spec_material: "Material",
@@ -57,9 +58,15 @@ const references = (value: DatatableRow[string]): string[] =>
     .map((partNumber) => partNumber.trim())
     .filter(Boolean);
 
-/** Fetches a Vivid datatable; rejects unsuccessful HTTP responses. */
-async function fetchTable(tableId: string): Promise<DatatableResponse> {
-  const response = await fetch(`${DATATABLE_BASE_URL}/${tableId}`);
+/** Fetches a Vivid datatable by reference for the configured organization. */
+async function fetchTable(tableRefId: string): Promise<DatatableResponse> {
+  const { VITE_API_BASE_URL, ORGANIZATION_ID } = VIVID_API_CONFIG;
+  if (!ORGANIZATION_ID || !/^[1-9]\d*$/.test(ORGANIZATION_ID)) {
+    throw new Error("ORGANIZATION_ID must be a positive integer");
+  }
+  const response = await fetch(
+    `${VITE_API_BASE_URL}/datatables/by-ref/${tableRefId}?organizationId=${ORGANIZATION_ID}`
+  );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }

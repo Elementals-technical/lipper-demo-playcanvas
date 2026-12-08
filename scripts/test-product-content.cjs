@@ -34,40 +34,42 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const response = (rows) => ({ ok: true, json: async () => ({ rows }) });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
+/** Loads the content service with a custom build environment and an offline fetch. */
+function loadProductContent(fetch) {
+  const process = { env: { ORGANIZATION_ID: "42", VITE_API_BASE_URL: "https://vivid.test/" } };
+  const config = loadModule("src/config/vividApiConfig.ts", {}, { process });
+  return loadModule("src/services/productContent.ts", { "../config/vividApiConfig": config }, { fetch });
+}
+
 test("PRODUCTS precedes content; concurrent consumers share requests and tables stay isolated", async () => {
   const calls = [];
   let releaseCatalog;
-  const service = loadModule(
-    "src/services/productContent.ts",
-    {},
-    {
-      fetch: async (url) => {
-        calls.push(url.split("/").pop());
-        if (url.endsWith("/576"))
-          return new Promise((resolve) => {
-            releaseCatalog = resolve;
-          });
-        return response([
-          {
-            id: 1,
-            partNumber: 122065,
-            displayName: url.endsWith("/582") ? "Product A" : "Product B",
-            description: "Exact text  ",
-            store_link: "https://example.test/?x=1&y=2",
-            spec_material: "Rubber",
-            maint_task: "Inspect",
-            relatedProducts: " 12, 34, ",
-            parentAssemblies: 56,
-            components: "78",
-          },
-        ]);
+  const service = loadProductContent(async (url) => {
+    calls.push(url);
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/576"))
+      return new Promise((resolve) => {
+        releaseCatalog = resolve;
+      });
+    return response([
+      {
+        id: 1,
+        partNumber: 122065,
+        displayName: pathname.endsWith("/582") ? "Product A" : "Product B",
+        description: "Exact text  ",
+        store_link: "https://example.test/?x=1&y=2",
+        spec_material: "Rubber",
+        maint_task: "Inspect",
+        relatedProducts: " 12, 34, ",
+        parentAssemblies: 56,
+        components: "78",
       },
-    }
-  );
+    ]);
+  });
   const first = service.fetchProductParts(3263);
   const second = service.fetchProductParts("3263");
   const catalog = service.fetchProducts();
-  assert.deepEqual(calls, ["576"]);
+  assert.deepEqual(calls, ["https://vivid.test/datatables/by-ref/576?organizationId=42"]);
   releaseCatalog(
     response([
       { variantId: 3263, tableContentId: 582, label: "Axle" },
@@ -87,44 +89,35 @@ test("PRODUCTS precedes content; concurrent consumers share requests and tables 
   assert.equal(Object.hasOwn(a[0], "itemNumber"), false);
   assert.equal((await service.fetchProductParts(3343))[0].displayName, "Product B");
   assert.equal(await service.fetchProductParts(3263), a);
-  assert.deepEqual(calls, ["576", "582", "583"]);
+  assert.deepEqual(calls, [
+    "https://vivid.test/datatables/by-ref/576?organizationId=42",
+    "https://vivid.test/datatables/by-ref/582?organizationId=42",
+    "https://vivid.test/datatables/by-ref/583?organizationId=42",
+  ]);
 });
 
 test("unpublished, invalid and missing mappings never request content or the old table", async () => {
   const calls = [];
-  const service = loadModule(
-    "src/services/productContent.ts",
-    {},
-    {
-      fetch: async (url) => {
-        calls.push(url);
-        return response([
-          { variantId: 1, tableContentId: 1111 },
-          { variantId: 2, tableContentId: "" },
-          { variantId: 3, tableContentId: "../524" },
-        ]);
-      },
-    }
-  );
+  const service = loadProductContent(async (url) => {
+    calls.push(url);
+    return response([
+      { variantId: 1, tableContentId: 1111 },
+      { variantId: 2, tableContentId: "" },
+      { variantId: 3, tableContentId: "../524" },
+    ]);
+  });
   for (const id of [1, 2, 3, 2669]) assert.deepEqual(plain(await service.fetchProductParts(id)), []);
-  assert.equal(calls.length, 1);
-  assert.ok(calls[0].endsWith("/576"));
+  assert.deepEqual(calls, ["https://vivid.test/datatables/by-ref/576?organizationId=42"]);
 });
 
 test("catalog and content errors are evicted so subsequent mounts can retry", async () => {
   let catalogs = 0;
   let contents = 0;
-  const service = loadModule(
-    "src/services/productContent.ts",
-    {},
-    {
-      fetch: async (url) => {
-        if (url.endsWith("/576"))
-          return ++catalogs === 1 ? { ok: false, status: 503 } : response([{ variantId: 3263, tableContentId: 582 }]);
-        return ++contents === 1 ? { ok: false, status: 500 } : response([]);
-      },
-    }
-  );
+  const service = loadProductContent(async (url) => {
+    if (new URL(url).pathname.endsWith("/576"))
+      return ++catalogs === 1 ? { ok: false, status: 503 } : response([{ variantId: 3263, tableContentId: 582 }]);
+    return ++contents === 1 ? { ok: false, status: 500 } : response([]);
+  });
   await assert.rejects(service.fetchProductParts(3263), /503/);
   await assert.rejects(service.fetchProductParts(3263), /500/);
   assert.deepEqual(plain(await service.fetchProductParts(3263)), []);
